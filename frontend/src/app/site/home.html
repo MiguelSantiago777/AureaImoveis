@@ -1,0 +1,203 @@
+<!-- ============ HERO com vídeo ============ -->
+<section class="hero">
+  @if (s.hero_video_url && !reduceMotion) {
+    <video #video class="hero-media" autoplay muted loop playsinline preload="metadata"
+           [attr.poster]="s.hero_poster_url || null" (loadeddata)="onVideoReady()" aria-hidden="true">
+      <source [src]="s.hero_video_url" type="video/mp4">
+    </video>
+  } @else if (s.hero_poster_url) {
+    <img class="hero-media" [src]="s.hero_poster_url" alt="" aria-hidden="true">
+  }
+  <div class="hero-shade"></div>
+  <div class="container hero-inner">
+    <span class="eyebrow light">Imóveis à venda · Barra e região</span>
+    <h1>{{ s.hero_title }}</h1>
+    <p class="sub">{{ s.hero_subtitle }}</p>
+    <div class="search"><search-bar /></div>
+    <div class="quick">
+      @for (n of neighborhoods(); track n.name) {
+        <a [routerLink]="['/imoveis']" [queryParams]="{ bairro: n.name }">{{ n.name }}</a>
+      }
+    </div>
+  </div>
+  <a class="scroll-cue" href="#destaques" aria-label="Rolar para os destaques"><span></span></a>
+</section>
+
+<!-- ============ Destaques (carrossel) ============ -->
+<section class="section" id="destaques">
+  <div class="container">
+    <div class="section-head" reveal>
+      <div>
+        <span class="eyebrow">Seleção Áurea</span>
+        <h2>Imóveis em destaque</h2>
+      </div>
+      <div class="rail-nav">
+        <button class="round" (click)="scrollRail(-1)" aria-label="Anteriores"><icon name="arrowL" /></button>
+        <button class="round" (click)="scrollRail(1)" aria-label="Próximos"><icon name="arrowR" /></button>
+      </div>
+    </div>
+  </div>
+  <div class="rail" #rail>
+    @if (loading()) {
+      @for (i of [1,2,3]; track i) { <div class="slide skeleton"></div> }
+    }
+    @for (p of featured(); track p.code) {
+      <a class="slide" [routerLink]="['/imovel', p.code]">
+        @if (p.cover) {
+          <img [src]="p.cover.large" [attr.srcset]="p.cover.srcset" sizes="(max-width: 700px) 86vw, 60vw" [alt]="p.title" loading="lazy">
+        } @else {
+          <div class="slide-soon"><icon name="image" /> Fotos em breve</div>
+        }
+        <div class="slide-shade"></div>
+        <div class="slide-info">
+          <span class="badge">{{ p.code }}</span>
+          <h3>{{ p.title || p.property_type }}</h3>
+          <p>{{ p.neighborhood }} @if (p.area_m2) { · {{ p.area_m2 }} m² } @if (p.bedrooms) { · {{ p.bedrooms }} quartos }</p>
+          <span class="cta">Ver detalhes <icon name="arrowR" /></span>
+        </div>
+      </a>
+    }
+  </div>
+</section>
+
+<!-- ============ Todos os imóveis ============ -->
+<section class="section soft" id="imoveis">
+  <div class="container">
+    <div class="section-head" reveal>
+      <div>
+        <span class="eyebrow">À venda</span>
+        <h2>Todos os imóveis</h2>
+      </div>
+      <div class="chips" role="group" aria-label="Filtrar por quartos">
+        @for (b of [{v:0,l:'Todos'},{v:2,l:'2 quartos'},{v:3,l:'3 quartos'},{v:4,l:'4+ quartos'}]; track b.v) {
+          <button class="chip" [class.active]="bedFilter() === b.v" (click)="bedFilter.set(b.v)">{{ b.l }}</button>
+        }
+      </div>
+    </div>
+    <div class="grid">
+      @for (p of filtered(); track p.code) { <property-card [item]="p" /> }
+      @empty {
+        @if (!loading()) {
+          <div class="empty">
+            <p>Nenhum imóvel com esse filtro agora.</p>
+            <a class="btn btn-outline btn-sm" [href]="wa('encomenda')" target="_blank" rel="noopener" (click)="service('encomenda')">Peça um imóvel sob encomenda</a>
+          </div>
+        }
+      }
+    </div>
+    <div class="center"><a class="btn btn-outline" routerLink="/imoveis">Buscar com mais filtros <icon name="arrowR" /></a></div>
+  </div>
+</section>
+
+<!-- ============ Bairros ============ -->
+<section class="section" id="bairros">
+  <div class="container">
+    <div class="section-head" reveal>
+      <div>
+        <span class="eyebrow">Onde atuamos</span>
+        <h2>Imóveis por bairro</h2>
+        <p>Conhecemos de perto a Barra e a região: ruas, condomínios, escolas e o dia a dia de cada lugar.</p>
+      </div>
+    </div>
+    <div class="hoods">
+      @for (n of neighborhoods(); track n.name; let i = $index) {
+        <a class="hood" [routerLink]="['/imoveis']" [queryParams]="{ bairro: n.name }" reveal>
+          @if (n.cover) { <img [src]="n.cover.medium" alt="" loading="lazy"> }
+          <div class="hood-shade" [class.plain]="!n.cover"></div>
+          <div class="hood-info">
+            <span class="hood-num">0{{ i + 1 }}</span>
+            <h3>{{ n.name }}</h3>
+            <p>{{ n.count ? n.count + (n.count > 1 ? ' imóveis' : ' imóvel') : 'Consulte disponibilidade' }} <icon name="arrowR" /></p>
+          </div>
+        </a>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- ============ Serviços ============ -->
+<section class="services" id="servicos">
+  <div class="container">
+    <div class="svc-grid">
+      <a class="svc" [href]="wa('encomenda')" target="_blank" rel="noopener" (click)="service('encomenda')" reveal>
+        <span class="svc-ico"><icon name="key" /></span>
+        <h3>Imóvel sob encomenda</h3>
+        <p>Conte o que você procura e nós buscamos as opções certas, inclusive fora dos anúncios.</p>
+        <span class="svc-cta"><wa-icon /> Falar com um corretor</span>
+      </a>
+      <a class="svc" [href]="wa('financiamento')" target="_blank" rel="noopener" (click)="service('financiamento')" reveal>
+        <span class="svc-ico"><icon name="bank" /></span>
+        <h3>Financiamento</h3>
+        <p>Simulamos com você as parcelas, o uso do FGTS e acompanhamos a análise no banco.</p>
+        <span class="svc-cta"><wa-icon /> Fazer uma simulação</span>
+      </a>
+      <a class="svc" [href]="wa('cadastro')" target="_blank" rel="noopener" (click)="service('cadastro')" reveal>
+        <span class="svc-ico"><icon name="home" /></span>
+        <h3>Cadastre seu imóvel</h3>
+        <p>Quer vender? Cuidamos das fotos, do anúncio e das visitas, com transparência em cada etapa.</p>
+        <span class="svc-cta"><wa-icon /> Cadastrar meu imóvel</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ História ============ -->
+<section class="section" id="sobre">
+  <div class="container about">
+    <div class="about-mark" reveal>
+      <span class="big-a">A</span>
+      <span class="since">Barra Olímpica · Rio de Janeiro</span>
+    </div>
+    <div class="about-text" reveal>
+      <span class="eyebrow">Nossa história</span>
+      <h2>Um nome de família, um jeito próximo de trabalhar</h2>
+      <p>A Áurea nasceu na Barra Olímpica pelas mãos de Robson Mendes. O nome é uma homenagem à avó dele, e carrega o que aprendemos em casa: cuidar das pessoas, cumprir o combinado e estar por perto.</p>
+      <p>Na compra ou na venda, você sabe o que está acontecendo em cada etapa. Organizamos documentos, visitas e negociação com clareza, para que uma decisão tão importante seja tomada com tranquilidade.</p>
+      <ul class="values">
+        <li><icon name="shield" /><div><strong>Confiança</strong><span>Informação clara e documentação conferida.</span></div></li>
+        <li><icon name="clock" /><div><strong>Agilidade</strong><span>Respostas rápidas e agenda organizada.</span></div></li>
+        <li><icon name="check" /><div><strong>Simplicidade</strong><span>Um processo fácil de entender, do início ao fim.</span></div></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Avaliar meu imóvel ============ -->
+<section class="section owners" id="avaliar">
+  <div class="container owners-grid">
+    <div class="owners-text" reveal>
+      <span class="eyebrow">Proprietários</span>
+      <h2>Quer vender seu imóvel? Comece por uma avaliação</h2>
+      <p>Preencha os dados ao lado. Um corretor da Áurea entra em contato para conhecer o imóvel e conversar sobre o valor de mercado, sem compromisso.</p>
+      <ol class="steps">
+        <li><span>1</span><div><strong>Avaliação</strong> com base nas vendas recentes da região.</div></li>
+        <li><span>2</span><div><strong>Fotos e anúncio</strong> cuidadosos, sem expor o endereço.</div></li>
+        <li><span>3</span><div><strong>Visitas e negociação</strong> acompanhadas por nós.</div></li>
+        <li><span>4</span><div><strong>Documentação</strong> organizada até a escritura.</div></li>
+      </ol>
+    </div>
+    <div class="form-card" reveal>
+      <h3>Avaliar meu imóvel</h3>
+      <valuation-form />
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="section soft" id="duvidas">
+  <div class="container faq-wrap">
+    <div reveal>
+      <span class="eyebrow">Dúvidas frequentes</span>
+      <h2 class="faq-title">Perguntas que sempre ouvimos</h2>
+      <p class="faq-sub">Não encontrou o que queria? <a [href]="wa('contato')" target="_blank" rel="noopener">Fale com a gente no WhatsApp.</a></p>
+    </div>
+    <div class="faq">
+      @for (f of faqs; track f.q) {
+        <details>
+          <summary>{{ f.q }}<span class="pm"></span></summary>
+          <p>{{ f.a }}</p>
+        </details>
+      }
+    </div>
+  </div>
+</section>

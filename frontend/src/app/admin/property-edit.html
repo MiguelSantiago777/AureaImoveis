@@ -1,0 +1,319 @@
+@if (m(); as m) {
+  <div class="topbar">
+    <a routerLink="/admin/imoveis" class="back"><icon name="arrowL" /> Imóveis</a>
+    <div class="title">
+      <h1>{{ m.code }} <span>{{ m.title || 'Novo imóvel' }}</span></h1>
+    </div>
+    <div class="actions">
+      @if (m.published) { <a class="btn btn-outline btn-sm" [href]="'/imovel/' + m.code" target="_blank" rel="noopener"><icon name="external" /> Ver no site</a> }
+      <span class="state">
+        @if (saving()) { Salvando... } @else if (dirty()) { <b>Alterações não salvas</b> } @else if (savedAt()) { Salvo às {{ savedAt() }} }
+      </span>
+      <button class="btn btn-primary btn-sm" (click)="save()" [disabled]="saving() || !dirty()">Salvar</button>
+    </div>
+  </div>
+  @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
+
+  <nav class="tabs" role="tablist">
+    @for (t of tabs; track t.id) {
+      <button role="tab" [class.on]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="tab.set(t.id)">
+        {{ t.label }} @if (t.id === 'fotos') { <small>{{ photos().length }}</small> }
+      </button>
+    }
+  </nav>
+
+  <!-- ================= ANÚNCIO ================= -->
+  @if (tab() === 'anuncio') {
+    <section class="panel">
+      <h2>Publicação</h2>
+      <p class="hint">Rascunhos não aparecem no site. Destaques entram no carrossel da home.</p>
+      <div class="toggles">
+        <label class="check"><input type="checkbox" [(ngModel)]="m.published" name="pub"> Publicado no site</label>
+        <label class="check"><input type="checkbox" [(ngModel)]="m.featured" name="feat"> Destaque na home</label>
+      </div>
+      <div class="fgrid c3" style="margin-top:16px">
+        <div class="field"><label>Situação</label>
+          <select [(ngModel)]="m.status" name="status"><option value="disponivel">Disponível</option><option value="reservado">Reservado</option><option value="vendido">Vendido</option></select></div>
+        <div class="field"><label>Ordem de exibição</label><input type="number" [(ngModel)]="m.sort_order" name="order"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Dados do anúncio</h2>
+      <p class="hint">Tudo aqui é público. Não escreva rua, número ou nome do condomínio no título nem na descrição.</p>
+      <div class="fgrid">
+        <div class="field span2"><label>Título</label><input [(ngModel)]="m.title" name="title" placeholder="Ex.: Apartamento de 3 quartos com varanda"></div>
+        <div class="field"><label>Tipo</label><select [(ngModel)]="m.property_type" name="ptype">@for (t of types; track t) { <option [value]="t">{{ t }}</option> }</select></div>
+        <div class="field"><label>Bairro</label>
+          <input [(ngModel)]="m.neighborhood" name="nb" list="hoods"><datalist id="hoods">@for (h of hoods; track h) { <option [value]="h"></option> }</datalist></div>
+        <div class="field span2"><label>Região (aparece ao lado do bairro)</label><input [(ngModel)]="m.region" name="region" placeholder="Zona Oeste, Rio de Janeiro"></div>
+      </div>
+      <div class="fgrid c4" style="margin-top:16px">
+        <div class="field"><label>Valor de venda (R$)</label><input type="number" [(ngModel)]="m.price" name="price" min="0"></div>
+        <div class="field"><label>Área (m²)</label><input type="number" [(ngModel)]="m.area_m2" name="area" min="0"></div>
+        <div class="field"><label>Condomínio (R$/mês)</label><input type="number" [(ngModel)]="m.condo_fee" name="condo" min="0"></div>
+        <div class="field"><label>IPTU (R$)</label>
+          <div class="inline"><input type="number" [(ngModel)]="m.iptu" name="iptu" min="0">
+            <select [(ngModel)]="m.iptu_period" name="iptup"><option value="anual">/ano</option><option value="mensal">/mês</option></select></div></div>
+        <div class="field"><label>Quartos</label><input type="number" [(ngModel)]="m.bedrooms" name="bed" min="0"></div>
+        <div class="field"><label>Suítes</label><input type="number" [(ngModel)]="m.suites" name="suites" min="0"></div>
+        <div class="field"><label>Banheiros</label><input type="number" [(ngModel)]="m.bathrooms" name="bath" min="0"></div>
+        <div class="field"><label>Vagas</label><input type="number" [(ngModel)]="m.parking" name="park" min="0"></div>
+      </div>
+      <div class="fgrid" style="margin-top:16px">
+        <div class="field span2"><label>Descrição</label><textarea [(ngModel)]="m.description" name="desc" rows="7"></textarea></div>
+        <div class="field"><label>Destaques (um por linha)</label><textarea [(ngModel)]="highlightsText" name="hl" rows="6" placeholder="Varanda gourmet&#10;Sol da manhã&#10;Reformado"></textarea></div>
+        <div class="field"><label>Lazer do condomínio (um por linha)</label><textarea [(ngModel)]="leisureText" name="lz" rows="6" placeholder="Piscina&#10;Academia&#10;Churrasqueira"></textarea></div>
+      </div>
+    </section>
+    <div class="danger-zone"><button class="btn btn-sm btn-outline danger" (click)="remove()"><icon name="trash" /> Excluir imóvel</button></div>
+  }
+
+  <!-- ================= FOTOS ================= -->
+  @if (tab() === 'fotos') {
+    <section class="panel">
+      <div class="ph-head">
+        <div>
+          <h2>Fotos ({{ visibleCount() }} visíveis de {{ photos().length }})</h2>
+          <p class="hint">Arraste para mudar a ordem. A capa é a 1ª foto, ou a que você fixar com a estrela. O olho oculta a foto do site. Tudo é salvo na hora.</p>
+        </div>
+        <button class="btn btn-outline btn-sm" (click)="autoOrder()" [disabled]="!photos().length"><icon name="sort" /> Ordenar pela regra da casa</button>
+      </div>
+
+      <label class="drop" [class.over]="dragOver()" (dragover)="$event.preventDefault(); dragOver.set(true)" (dragleave)="dragOver.set(false)" (drop)="drop($event)">
+        <input type="file" accept="image/*,.heic,.heif" multiple (change)="onFiles($any($event.target).files); $any($event.target).value = ''">
+        <icon name="upload" />
+        @if (uploading() !== null) {
+          <strong>Enviando e otimizando... {{ uploading() }}%</strong>
+          <span class="bar"><span [style.width.%]="uploading()"></span></span>
+        } @else {
+          <strong>Clique ou arraste as fotos aqui</strong>
+          <span>JPG, PNG, WEBP ou HEIC (iPhone). As fotos são reduzidas e convertidas automaticamente.</span>
+        }
+      </label>
+      @for (e of uploadErrors(); track e) { <p class="err">{{ e }}</p> }
+      @if (photoMsg()) { <p class="ok-msg">{{ photoMsg() }}</p> }
+
+      <div class="ph-grid" cdkDropList cdkDropListOrientation="mixed" [cdkDropListData]="photos()" (cdkDropListDropped)="reorder($event)">
+        @for (p of photos(); track p.id; let i = $index; let last = $last) {
+          <div class="ph" cdkDrag [class.hidden]="p.hidden" [class.cover]="p.id === coverId()">
+            <div class="ph-img" cdkDragHandle>
+              <img [src]="p.thumb" [alt]="p.original_name" draggable="false">
+              <span class="n">{{ i + 1 }}</span>
+              @if (p.id === coverId()) { <span class="cv">{{ p.is_cover ? 'Capa fixa' : 'Capa' }}</span> }
+              @if (p.hidden) { <span class="hd">Oculta</span> }
+            </div>
+            <div class="ph-tools">
+              <select [ngModel]="p.room" (ngModelChange)="setRoom(p, $event)" [name]="'room' + p.id" aria-label="Cômodo">
+                @for (r of rooms; track r.v) { <option [value]="r.v">{{ r.l }}</option> }
+              </select>
+              <div class="btns">
+                <button class="icon-btn" [class.on]="p.is_cover" (click)="setCover(p)" [title]="p.is_cover ? 'Voltar a usar a 1ª foto como capa' : 'Fixar como capa'"><icon name="star" /></button>
+                <button class="icon-btn" (click)="toggleHidden(p)" [title]="p.hidden ? 'Mostrar no site' : 'Ocultar do site'"><icon [name]="p.hidden ? 'eyeOff' : 'eye'" /></button>
+                <button class="icon-btn mv" (click)="move(i, -1)" [disabled]="i === 0" title="Mover para trás"><icon name="arrowL" /></button>
+                <button class="icon-btn mv" (click)="move(i, 1)" [disabled]="last" title="Mover para frente"><icon name="arrowR" /></button>
+                <button class="icon-btn danger" (click)="deletePhoto(p)" title="Excluir"><icon name="trash" /></button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+      @if (!photos().length) { <p class="hint center">Sem fotos ainda: o site mostra “Fotos em breve”.</p> }
+    </section>
+  }
+
+  <!-- ================= ENDEREÇO (privado) ================= -->
+  @if (tab() === 'endereco') {
+    <section class="panel">
+      <div class="lock"><icon name="shield" /><div><strong>Dados privados.</strong> O endereço nunca aparece no site. A rua só vai dentro da mensagem automática do WhatsApp, quando o cliente clica em “Quero saber mais” ou “Agendar visita”.</div></div>
+      <div class="fgrid">
+        <div class="field span2"><label>Rua / Avenida</label><input [(ngModel)]="m.street" name="street"></div>
+        <div class="field"><label>Número</label><input [(ngModel)]="m.number" name="num"></div>
+        <div class="field"><label>Bloco / apto</label><input [(ngModel)]="m.complement" name="compl"></div>
+        <div class="field"><label>Condomínio / edifício</label><input [(ngModel)]="m.building_name" name="bld"></div>
+        <div class="field"><label>CEP</label><input [(ngModel)]="m.cep" name="cep"></div>
+        <div class="field span2"><label>Cidade / UF</label><input [(ngModel)]="m.city" name="city"></div>
+      </div>
+      <p class="hint" style="margin-top:16px">Prévia da mensagem: “Olá! Tenho interesse no imóvel {{ m.street ? 'da ' + m.street : 'em ' + m.neighborhood }}, código {{ m.code }}, um {{ (m.title || m.property_type).toLowerCase() }} que vi no site da Áurea.”</p>
+    </section>
+  }
+
+  <!-- ================= FICHA MESTRE ================= -->
+  @if (tab() === 'ficha') {
+    @let f = m.ficha;
+    <div class="ficha-head">
+      <div class="lock"><icon name="shield" /><div><strong>Ficha Mestre do Imóvel</strong>: uso interno. Nada desta aba vai para o site.</div></div>
+      <button class="btn btn-outline btn-sm" (click)="print()"><icon name="print" /> Imprimir</button>
+    </div>
+
+    <section class="panel">
+      <h2>1. Identificação e regime de comercialização</h2>
+      <p class="hint">Pasta no Drive: [CÓDIGO] - [BAIRRO] - [RUA/EDIFÍCIO], com as subpastas 01 a 04.</p>
+      <div class="fgrid">
+        <div class="field span2"><label>Link da pasta no Google Drive</label><input [(ngModel)]="f.drive_folder_url" name="drive" placeholder="https://drive.google.com/..."></div>
+        <div class="field span2"><label>Tipologia e características</label><input [(ngModel)]="f.typology" name="typ" placeholder="Apartamento 3 quartos (1 suíte), 120 m², varanda gourmet, 2 vagas, sol da manhã"></div>
+        <div class="field"><label>Corretor responsável</label><input [(ngModel)]="f.broker_name" name="broker"></div>
+        <div class="field"><label>CRECI-RJ</label><input [(ngModel)]="f.broker_creci" name="creci"></div>
+        <div class="field"><label>Data de entrada (captação)</label><input type="date" [(ngModel)]="f.intake_date" name="intake"></div>
+        <div class="field"><label>Tempo em carteira</label><input [value]="daysInPortfolio(f) !== null ? daysInPortfolio(f) + ' dias corridos' : '—'" disabled></div>
+        <div class="field"><label>Imobiliária parceira (se houver)</label><input [(ngModel)]="f.partner_agency" name="partner"></div>
+      </div>
+      <div class="sub">Regime de venda</div>
+      <div class="toggles">
+        <label class="check"><input type="radio" name="excl" [value]="true" [(ngModel)]="f.exclusive"> Exclusivo Áurea</label>
+        <label class="check"><input type="radio" name="excl" [value]="false" [(ngModel)]="f.exclusive"> Sem exclusividade</label>
+      </div>
+      <div class="fgrid" style="margin-top:12px">
+        @if (f.exclusive) { <div class="field"><label>Exclusividade válida até</label><input type="date" [(ngModel)]="f.exclusive_until" name="exu"></div> }
+        @else { <div class="field span2"><label>Outras imobiliárias / portais anunciando</label><input [(ngModel)]="f.other_agencies" name="oth"></div> }
+      </div>
+      <div class="sub">Autorização de venda assinada?</div>
+      <div class="toggles">
+        <label class="check"><input type="radio" name="auth" [value]="true" [(ngModel)]="f.sale_authorization"> Sim (arquivada na subpasta 01)</label>
+        <label class="check"><input type="radio" name="auth" [value]="false" [(ngModel)]="f.sale_authorization"> Não</label>
+      </div>
+      @if (!f.sale_authorization) { <div class="lock warn" style="margin-top:12px"><icon name="shield" /> Sem autorização assinada: bloqueado para verba de tráfego pago.</div> }
+    </section>
+
+    <section class="panel">
+      <h2>2. Proprietário, valores e comissão</h2>
+      <div class="fgrid">
+        <div class="field span2"><label>Proprietário(s) legal(is)</label><input [(ngModel)]="f.owner_name" name="own"></div>
+        <div class="field"><label>CPF / CNPJ</label><input [(ngModel)]="f.owner_doc" name="doc"></div>
+        <div class="field"><label>WhatsApp</label><input [(ngModel)]="f.owner_whatsapp" name="owa" inputmode="tel"></div>
+        <div class="field span2"><label>E-mail</label><input type="email" [(ngModel)]="f.owner_email" name="oem"></div>
+        <div class="field"><label>Valor de anúncio (tabela)</label><input [value]="m.price ? brl(m.price) : '— (defina na aba Anúncio)'" disabled></div>
+        <div class="field"><label>Valor mínimo aceito (liquidez) R$</label><input type="number" [(ngModel)]="f.min_price" name="min"></div>
+      </div>
+      <div class="sub">Condições de negociação</div>
+      <div class="toggles">
+        @for (o of payOptions; track o) { <label class="check"><input type="checkbox" [checked]="f.payment_conditions.includes(o)" (change)="toggle(f.payment_conditions, o)"> {{ o }}</label> }
+      </div>
+      @if (f.payment_conditions.includes('Estuda permuta')) {
+        <div class="field" style="margin-top:12px"><label>Permuta: especificar</label><input [(ngModel)]="f.permuta_details" name="perm"></div>
+      }
+      <div class="fgrid c4" style="margin-top:16px">
+        <div class="field"><label>Comissão acordada (%)</label><input type="number" step="0.1" [(ngModel)]="f.commission_pct" name="com"></div>
+        <div class="field span3"><label>Honorários brutos esperados</label><input [value]="fee() ? brl(fee()) : '—'" disabled></div>
+      </div>
+      <div class="sub">Rateio interno (split) — % sobre os honorários</div>
+      <div class="fgrid c3">
+        <div class="field"><label>Empresa (Áurea) % <em>{{ brl(pctOf(fee(), f.split_company_pct)) }}</em></label><input type="number" [(ngModel)]="f.split_company_pct" name="s1"></div>
+        <div class="field"><label>Captação % <em>{{ brl(pctOf(fee(), f.split_capture_pct)) }}</em></label><input type="number" [(ngModel)]="f.split_capture_pct" name="s2"></div>
+        <div class="field"><label>Venda % <em>{{ brl(pctOf(fee(), f.split_sale_pct)) }}</em></label><input type="number" [(ngModel)]="f.split_sale_pct" name="s3"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>3. Acervo de mídia e links de divulgação</h2>
+      <div class="sub">Fotos</div>
+      <div class="toggles">
+        @for (o of photoKinds; track o) { <label class="check"><input type="checkbox" [checked]="f.photo_kind.includes(o)" (change)="toggle(f.photo_kind, o)"> {{ o }}</label> }
+        <span class="muted">{{ photos().length }} fotos no site</span>
+      </div>
+      <div class="sub">Vídeos / tour virtual</div>
+      <div class="toggles">
+        @for (o of videoKinds; track o) { <label class="check"><input type="checkbox" [checked]="f.video_kinds.includes(o)" (change)="toggle(f.video_kinds, o)"> {{ o }}</label> }
+      </div>
+      <div class="fgrid" style="margin-top:16px">
+        <div class="field span2"><label>Link no site da empresa</label><input [value]="'/imovel/' + m.code" disabled></div>
+        <div class="field"><label>ZAP / VivaReal</label><input [(ngModel)]="f.portal_zap" name="zap"></div>
+        <div class="field"><label>OLX / Imovelweb / outros</label><input [(ngModel)]="f.portal_other" name="olx"></div>
+        <div class="field"><label>Instagram</label><input [(ngModel)]="f.social_instagram" name="ig"></div>
+        <div class="field"><label>YouTube / TikTok</label><input [(ngModel)]="f.social_other" name="yt"></div>
+      </div>
+    </section>
+  }
+
+  <!-- ================= CAMPANHAS ================= -->
+  @if (tab() === 'campanha') {
+    @let c = m.ficha.campaign;
+    <section class="panel">
+      <h2>4. Planejamento de propaganda e impulsionamento</h2>
+      <div class="lock"><icon name="shield" /><div>Nenhum valor de impulsionamento é liberado ou reembolsado sem este quadro preenchido, vinculado ao código {{ m.code }} e validado pela diretoria.</div></div>
+      @if (!m.ficha.sale_authorization) { <div class="lock warn"><icon name="shield" /> Este imóvel não tem autorização de venda assinada: bloqueado para tráfego pago.</div> }
+      <div class="fgrid c3">
+        <div class="field"><label>Orçamento total aprovado (R$)</label><input type="number" [(ngModel)]="c.budget" name="bud"></div>
+        <div class="field"><label>Início</label><input type="date" [(ngModel)]="c.start" name="cs"></div>
+        <div class="field"><label>Fim</label><input type="date" [(ngModel)]="c.end" name="ce"></div>
+      </div>
+      <div class="sub">Forma de pagamento / conta</div>
+      <div class="toggles">
+        <label class="check"><input type="radio" name="pay" value="gerenciador" [(ngModel)]="c.payment"> Gerenciador de Anúncios Áurea (cartão corporativo / Pix)</label>
+        <label class="check"><input type="radio" name="pay" value="reembolso" [(ngModel)]="c.payment"> Reembolso autorizado</label>
+      </div>
+      <div class="sub">Plataformas</div>
+      <div class="toggles">
+        @for (o of platforms; track o) { <label class="check"><input type="checkbox" [checked]="c.platforms.includes(o)" (change)="toggle(c.platforms, o)"> {{ o }}</label> }
+      </div>
+      <div class="sub">Objetivo</div>
+      <div class="toggles">
+        @for (o of objectives; track o) { <label class="check"><input type="checkbox" [checked]="c.objectives.includes(o)" (change)="toggle(c.objectives, o)"> {{ o }}</label> }
+      </div>
+      <div class="fgrid" style="margin-top:16px">
+        <div class="field span2"><label>Público-alvo e segmentação</label><textarea [(ngModel)]="c.audience" name="aud" rows="2" placeholder="Raio de 5 km do imóvel + Barra/Recreio, 30 a 65 anos..."></textarea></div>
+        <div class="field"><label>Criativo(s) utilizado(s)</label><textarea [(ngModel)]="c.creatives" name="cre" rows="2"></textarea></div>
+        <div class="field"><label>Meta esperada</label><textarea [(ngModel)]="c.goal" name="goal" rows="2" placeholder="15 leads qualificados (CPL até R$ 15) e 3 visitas"></textarea></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="ph-head"><div><h2>5. Prestação de contas e resultados</h2><p class="hint">Preencha semanalmente. O custo por lead é calculado sozinho.</p></div>
+        <button class="btn btn-outline btn-sm" (click)="addResult()"><icon name="plus" /> Adicionar período</button></div>
+      <div class="scroll-x">
+        <table class="tbl results">
+          <thead><tr><th>Período</th><th>Canal</th><th>Investido (R$)</th><th>Alcance</th><th>Leads</th><th>CPL</th><th>Visitas</th><th>Propostas / status</th><th></th></tr></thead>
+          <tbody>
+            @for (r of m.ficha.results; track $index; let i = $index) {
+              <tr>
+                <td><input [(ngModel)]="r.period" [name]="'rp' + i" placeholder="01/12 a 07/12"></td>
+                <td><input [(ngModel)]="r.channel" [name]="'rc' + i"></td>
+                <td><input type="number" [(ngModel)]="r.invested" [name]="'ri' + i"></td>
+                <td><input type="number" [(ngModel)]="r.reach" [name]="'rr' + i"></td>
+                <td><input type="number" [(ngModel)]="r.leads" [name]="'rl' + i"></td>
+                <td class="calc">{{ cpl(r) !== null ? (cpl(r) | brl:2) : '—' }}</td>
+                <td><input type="number" [(ngModel)]="r.visits" [name]="'rv' + i"></td>
+                <td><input [(ngModel)]="r.status" [name]="'rs' + i"></td>
+                <td><button class="icon-btn danger" (click)="m.ficha.results.splice(i, 1)" title="Remover"><icon name="trash" /></button></td>
+              </tr>
+            } @empty { <tr><td colspan="9" class="muted center">Nenhum período lançado.</td></tr> }
+          </tbody>
+          @if (m.ficha.results.length) {
+            @let t = totals();
+            <tfoot><tr><td>Total geral</td><td></td><td>{{ t.invested | brl:2 }}</td><td>{{ t.reach }}</td><td>{{ t.leads }}</td><td>{{ t.cpl !== null ? (t.cpl | brl:2) : '—' }}</td><td>{{ t.visits }}</td><td colspan="2"></td></tr></tfoot>
+          }
+        </table>
+      </div>
+    </section>
+  }
+
+  <!-- ================= DIÁRIO ================= -->
+  @if (tab() === 'diario') {
+    <section class="panel">
+      <div class="ph-head"><div><h2>6. Diário de bordo, visitas e alinhamento com o proprietário</h2>
+        <p class="hint">Registre visitas, reports ao proprietário e propostas. Lembre de salvar.</p></div>
+        <button class="btn btn-outline btn-sm" (click)="addDiary()"><icon name="plus" /> Novo registro</button></div>
+      <div class="diary">
+        @for (d of m.ficha.diary; track $index; let i = $index) {
+          <div class="entry">
+            <div class="fgrid">
+              <div class="field"><label>Data</label><input type="date" [(ngModel)]="d.date" [name]="'dd' + i"></div>
+              <div class="field"><label>Tipo de registro</label><select [(ngModel)]="d.type" [name]="'dt' + i">@for (o of diaryTypes; track o) { <option [value]="o">{{ o }}</option> }</select></div>
+              <div class="field span2"><label>Descrição / feedback</label><textarea [(ngModel)]="d.text" [name]="'dx' + i" rows="2"></textarea></div>
+            </div>
+            <button class="icon-btn danger rm" (click)="m.ficha.diary.splice(i, 1)" title="Remover"><icon name="trash" /></button>
+          </div>
+        } @empty { <p class="muted center">Nenhum registro ainda.</p> }
+      </div>
+    </section>
+  }
+
+  @if (dirty()) {
+    <div class="savebar">
+      <span>Você tem alterações não salvas</span>
+      <button class="btn btn-primary btn-sm" (click)="save()" [disabled]="saving()">{{ saving() ? 'Salvando...' : 'Salvar agora' }}</button>
+    </div>
+  }
+} @else {
+  <p class="muted">Carregando...</p>
+}

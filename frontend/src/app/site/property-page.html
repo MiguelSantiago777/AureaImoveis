@@ -1,0 +1,146 @@
+@if (notFound()) {
+  <section class="container missing">
+    <h1>Imóvel não encontrado</h1>
+    <p>Ele pode ter sido vendido ou retirado do site.</p>
+    <a class="btn btn-primary" routerLink="/imoveis">Ver imóveis disponíveis</a>
+  </section>
+} @else if (p(); as p) {
+  <article class="page">
+    <div class="container">
+      <nav class="crumbs" aria-label="Você está em">
+        <a routerLink="/">Início</a><span>/</span>
+        <a routerLink="/imoveis" [queryParams]="{ bairro: p.neighborhood }">{{ p.neighborhood }}</a><span>/</span>{{ p.code }}
+      </nav>
+    </div>
+
+    <!-- ===== Galeria ===== -->
+    @if (photos().length) {
+      <div class="container gallery-desk">
+        <div class="mosaic" [class.few]="photos().length < 5">
+          @for (ph of photos().slice(0, 5); track ph.id; let i = $index) {
+            <button class="tile" [class.main]="i === 0" (click)="lightboxAt.set(i)" [attr.aria-label]="'Abrir foto ' + (i + 1)">
+              <img [src]="i === 0 ? ph.large : ph.medium" [attr.srcset]="ph.srcset" [attr.sizes]="i === 0 ? '60vw' : '25vw'"
+                   [alt]="ph.caption || ph.room_label || p.title" [attr.loading]="i === 0 ? 'eager' : 'lazy'" [attr.fetchpriority]="i === 0 ? 'high' : null">
+            </button>
+          }
+          <button class="all" (click)="lightboxAt.set(0)"><icon name="grid" /> Ver as {{ photos().length }} fotos</button>
+        </div>
+      </div>
+      <div class="gallery-mob">
+        <div class="swipe" (scroll)="onScroll($event)">
+          @for (ph of photos(); track ph.id; let i = $index) {
+            <button class="sw" (click)="lightboxAt.set(i)" [attr.aria-label]="'Abrir foto ' + (i + 1)">
+              <img [src]="ph.medium" [attr.srcset]="ph.srcset" sizes="100vw" [alt]="ph.caption || ph.room_label || p.title" [attr.loading]="i < 2 ? 'eager' : 'lazy'">
+            </button>
+          }
+        </div>
+        <span class="pill">{{ slide() + 1 }} / {{ photos().length }}</span>
+      </div>
+    } @else {
+      <div class="container"><div class="no-photos"><icon name="image" /><span>Fotos em breve</span></div></div>
+    }
+
+    <div class="container layout">
+      <div class="main">
+        <header class="title">
+          <div class="tags"><span class="badge outline">{{ p.code }}</span><span class="badge outline">{{ p.property_type }}</span>
+            @if (p.status === 'reservado') { <span class="badge badge-orange">Reservado</span> }
+            @if (p.status === 'vendido') { <span class="badge badge-orange">Vendido</span> }
+          </div>
+          <h1>{{ p.title || p.property_type }}</h1>
+          <p class="where"><icon name="pin" /> {{ p.neighborhood }}{{ p.region ? ' · ' + p.region : '' }}</p>
+          <p class="price-mob">{{ p.price ? (p.price | brl) : 'Valor sob consulta' }}</p>
+        </header>
+
+        @if (specs().length) {
+          <ul class="specs">
+            @for (s of specs(); track s.icon) {
+              <li><icon [name]="s.icon" /><div><strong>{{ s.value }}</strong><span>{{ s.label }}</span></div></li>
+            }
+          </ul>
+        }
+
+        @if (p.description) {
+          <section class="block">
+            <h2>Sobre o imóvel</h2>
+            <p class="desc">{{ p.description }}</p>
+          </section>
+        }
+
+        @if (p.highlights.length) {
+          <section class="block">
+            <h2>Destaques</h2>
+            <ul class="checks">
+              @for (h of p.highlights; track h) { <li><icon name="check" [stroke]="2" /> {{ h }}</li> }
+            </ul>
+          </section>
+        }
+
+        @if (p.leisure.length) {
+          <section class="block">
+            <h2>Lazer do condomínio</h2>
+            <ul class="tags-list">
+              @for (l of p.leisure; track l) { <li>{{ l }}</li> }
+            </ul>
+          </section>
+        }
+
+        <section class="block">
+          <h2>Valores</h2>
+          <dl class="costs">
+            <div><dt>Valor de venda</dt><dd>{{ p.price ? (p.price | brl) : 'Sob consulta' }}</dd></div>
+            <div><dt>Condomínio</dt><dd>{{ p.condo_fee ? (p.condo_fee | brl) + '/mês' : 'Consulte' }}</dd></div>
+            <div><dt>IPTU</dt><dd>{{ p.iptu ? (p.iptu | brl) + (p.iptu_period === 'mensal' ? '/mês' : '/ano') : 'Consulte' }}</dd></div>
+            <div><dt>Vagas</dt><dd>{{ p.parking || '—' }}</dd></div>
+          </dl>
+        </section>
+
+        <section class="block">
+          <h2>Localização</h2>
+          <p class="muted">{{ p.neighborhood }}, Rio de Janeiro. Por segurança, o endereço exato é informado pelo corretor no atendimento.</p>
+          @if (mapUrl(); as url) {
+            <div class="map"><iframe [src]="url" title="Mapa do bairro" loading="lazy" referrerpolicy="no-referrer"></iframe></div>
+          }
+        </section>
+      </div>
+
+      <aside class="side">
+        <div class="contact-card">
+          <span class="eyebrow">Valor de venda</span>
+          <p class="price">{{ p.price ? (p.price | brl) : 'Sob consulta' }}</p>
+          <dl class="mini">
+            @if (p.condo_fee) { <div><dt>Condomínio</dt><dd>{{ p.condo_fee | brl }}</dd></div> }
+            @if (p.iptu) { <div><dt>IPTU</dt><dd>{{ p.iptu | brl }}{{ p.iptu_period === 'mensal' ? '/mês' : '/ano' }}</dd></div> }
+          </dl>
+          <a class="btn btn-primary btn-block" [href]="wa('interesse')" target="_blank" rel="noopener" (click)="track('interesse')"><wa-icon /> Quero saber mais</a>
+          <a class="btn btn-outline btn-block" [href]="wa('visita')" target="_blank" rel="noopener" (click)="track('visita')"><icon name="calendar" /> Agendar visita</a>
+          <button class="share" (click)="share()">Compartilhar este imóvel</button>
+          <p class="note">Atendimento de segunda a sexta, das 10h às 18h. Código do imóvel: <strong>{{ p.code }}</strong></p>
+        </div>
+      </aside>
+    </div>
+
+    @if (similar().length) {
+      <section class="similar">
+        <div class="container">
+          <span class="eyebrow">Você também pode gostar</span>
+          <h2>Outros imóveis</h2>
+          <div class="grid">
+            @for (s of similar(); track s.code) { <property-card [item]="s" /> }
+          </div>
+        </div>
+      </section>
+    }
+
+    <div class="sticky-cta">
+      <a class="btn btn-primary" [href]="wa('interesse')" target="_blank" rel="noopener" (click)="track('interesse')"><wa-icon /> Quero saber mais</a>
+      <a class="btn btn-outline" [href]="wa('visita')" target="_blank" rel="noopener" (click)="track('visita')"><icon name="calendar" /> Agendar</a>
+    </div>
+  </article>
+
+  @if (lightboxAt() !== null) {
+    <lightbox [photos]="photos()" [start]="lightboxAt()!" (closed)="lightboxAt.set(null)" />
+  }
+} @else {
+  <div class="loading container"><div class="sk sk-hero"></div><div class="sk sk-line"></div><div class="sk sk-line short"></div></div>
+}

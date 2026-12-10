@@ -1,0 +1,18 @@
+services:
+  web:
+    build: .
+    image: aurea-site
+    container_name: aurea-site
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SITE_URL: ${SITE_URL:-http://localhost:8080}
+    volumes:
+      - aurea_data:/data
+
+volumes:
+  aurea_data:

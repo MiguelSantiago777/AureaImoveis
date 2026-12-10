@@ -1,0 +1,10 @@
+node_modules/
+frontend/dist/
+frontend/.angular/
+__pycache__/
+.env
+video/node_modules/
+video/frames/
+video/parts/
+video/review/
+video/*.mp4
